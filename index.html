@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TimeTravelerAI Chat</title>
+<style>
+  body {
+    font-family: 'Courier New', monospace;
+    background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+    color: #fff;
+    margin: 0;
+    padding: 20px;
+    min-height: 100vh;
+  }
+  
+  .container {
+    max-width: 800px;
+    margin: 0 auto;
+  }
+  
+  h1 {
+    text-align: center;
+    color: #00ffff;
+    text-shadow: 0 0 20px #00ffff;
+    margin-bottom: 30px;
+  }
+  
+  .chat-box {
+    background: rgba(0,0,0,0.4);
+    border-radius: 15px;
+    padding: 20px;
+    height: 400px;
+    overflow-y: auto;
+    margin-bottom: 20px;
+    border: 1px solid #00ffff;
+  }
+  
+  .message {
+    margin: 10px 0;
+    padding: 10px 15px;
+    border-radius: 10px;
+    max-width: 80%;
+  }
+  
+  .user {
+    background: #ff69b4;
+    margin-left: auto;
+    text-align: right;
+  }
+  
+  .ai {
+    background: #00ffff;
+    color: #000;
+    margin-right: auto;
+  }
+  
+  .input-area {
+    display: flex;
+    gap: 10px;
+  }
+  
+  #questionInput {
+    flex: 1;
+    padding: 15px;
+    border: 2px solid #00ffff;
+    border-radius: 10px;
+    background: rgba(0,0,0,0.3);
+    color: #fff;
+    font-size: 16px;
+  }
+  
+  #sendBtn {
+    padding: 15px 25px;
+    background: #00ffff;
+    color: #000;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+  
+  #sendBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  
+  .status {
+    text-align: center;
+    margin: 10px 0;
+    font-style: italic;
+  }
+  
+  .error {
+    background: #ff4444;
+    color: white;
+    padding: 10px;
+    border-radius: 5px;
+    margin: 10px 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>⏳ TimeTravelerAI</h1>
+  
+  <div id="status" class="status">
+    🔄 Checking connection...
+  </div>
+  
+  <div id="chatBox" class="chat-box">
+    <div class="message ai">
+      Hello! I'm TimeTravelerAI. Ask me about any historical period or what the future might hold!
+    </div>
+  </div>
+  
+  <div class="input-area">
+    <input 
+      type="text" 
+      id="questionInput" 
+      placeholder="Ask about history or the future..." 
+      maxlength="500"
+    >
+    <button id="sendBtn">Send</button>
+  </div>
+</div>
+
+<script>
+// Configuration
+const API_URL = 'http://localhost:8000';
+const chatBox = document.getElementById('chatBox');
+const questionInput = document.getElementById('questionInput');
+const sendBtn = document.getElementById('sendBtn');
+const status = document.getElementById('status');
+
+// Check connection on load
+checkConnection();
+
+async function checkConnection() {
+  try {
+    console.log('Testing connection to:', API_URL);
+    const response = await fetch(`${API_URL}/health`);
+    const data = await response.json();
+    
+    if (response.ok) {
+      status.innerHTML = '🟢 Connected to TimeTravelerAI';
+      status.style.color = '#00ff00';
+      console.log('Connection successful:', data);
+    } else {
+      throw new Error('Health check failed');
+    }
+  } catch (error) {
+    console.error('Connection failed:', error);
+    status.innerHTML = '🔴 Connection failed - Check if backend is running on port 8000';
+    status.style.color = '#ff4444';
+  }
+}
+
+async function sendQuestion() {
+  const question = questionInput.value.trim();
+  if (!question) return;
+  
+  // Disable input while processing
+  sendBtn.disabled = true;
+  questionInput.disabled = true;
+  
+  // Add user message
+  addMessage(question, 'user');
+  questionInput.value = '';
+  
+  // Show thinking status
+  addMessage('🤔 Thinking...', 'ai', 'thinking');
+  
+  try {
+    console.log('Sending question:', question);
+    
+    const response = await fetch(`${API_URL}/ask`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ question: question })
+    });
+    
+    console.log('Response status:', response.status);
+    
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+    
+    const data = await response.json();
+    console.log('Response data:', data);
+    
+    // Remove thinking message
+    removeThinkingMessage();
+    
+    // Add AI response
+    addMessage(data.answer || 'Sorry, I got confused in the timeline!', 'ai');
+    
+  } catch (error) {
+    console.error('Error sending question:', error);
+    removeThinkingMessage();
+    addMessage(`❌ Error: ${error.message}. Make sure the backend is running!`, 'ai');
+  }
+  
+  // Re-enable input
+  sendBtn.disabled = false;
+  questionInput.disabled = false;
+  questionInput.focus();
+}
+
+function addMessage(text, sender, id = null) {
+  const message = document.createElement('div');
+  message.className = `message ${sender}`;
+  message.textContent = text;
+  
+  if (id) {
+    message.id = id;
+  }
+  
+  chatBox.appendChild(message);
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+function removeThinkingMessage() {
+  const thinking = document.getElementById('thinking');
+  if (thinking) {
+    thinking.remove();
+  }
+}
+
+// Event listeners
+sendBtn.addEventListener('click', sendQuestion);
+
+questionInput.addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') {
+    sendQuestion();
+  }
+});
+
+// Test examples
+console.log('TimeTravelerAI Frontend Loaded');
+console.log('Backend URL:', API_URL);
+console.log('Try asking: "Tell me about ancient Egypt" or "What will happen in 2050?"');
+</script>
+
+</body>
+</html>
